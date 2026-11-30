@@ -323,6 +323,11 @@ def accept(
         name = f"{tool}-{version}_{target_platform}{exe}"
         path = find_file(name, files, tag, repo, work)
         if path is None:
+            # Releases built before a tool was added never get it, since
+            # releases are immutable. A new build (--files) must have it.
+            if tag is not None and tool in build.ADDED_LATER:
+                print(f"skip: {name} is not in {tag}, built before {tool} was added")
+                continue
             install.fail(f"{name} is missing")
             continue
         dest = prefix / "bin" / f"{tool}{exe}"
