@@ -664,6 +664,9 @@ def cmake_args_macos_amd64() -> list[str]:
         "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0",
         "-DCMAKE_CXX_COMPILER=g++-14",
         "-DCMAKE_C_COMPILER=gcc-14",
+        # clangd's XPC transport, on by default on macOS, uses Apple blocks,
+        # which GCC cannot compile. clangd talks LSP over stdio without it.
+        "-DCLANGD_BUILD_XPC=OFF",
         "-DLLVM_TARGETS_TO_BUILD=X86",
         "-DLLVM_ENABLE_ZSTD=OFF",
         "-DLLVM_ENABLE_ZLIB=OFF",
@@ -681,6 +684,9 @@ def cmake_args_macos_arm64() -> list[str]:
         "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0",
         "-DCMAKE_CXX_COMPILER=g++-14",
         "-DCMAKE_C_COMPILER=gcc-14",
+        # clangd's XPC transport, on by default on macOS, uses Apple blocks,
+        # which GCC cannot compile. clangd talks LSP over stdio without it.
+        "-DCLANGD_BUILD_XPC=OFF",
         "-DLLVM_TARGETS_TO_BUILD=AArch64",
         "-DLLVM_ENABLE_ZSTD=OFF",
         "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
