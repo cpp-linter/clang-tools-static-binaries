@@ -28,6 +28,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -119,9 +120,14 @@ def find_file(
     print(f"Downloading {url}", flush=True)
     try:
         urllib.request.urlretrieve(url, dest)
-    except OSError as exc:
-        print(f"  not available: {exc}")
+    except urllib.error.HTTPError as exc:
+        if exc.code != 404:
+            raise SystemExit(f"Downloading {url} failed: {exc}") from exc
+        print("  not in this release")
         return None
+    except OSError as exc:
+        # Only a file the release does not have may count as missing.
+        raise SystemExit(f"Downloading {url} failed: {exc}") from exc
     return dest
 
 
