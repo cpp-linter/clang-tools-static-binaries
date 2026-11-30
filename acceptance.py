@@ -267,6 +267,25 @@ def check_include_cleaner(tools: dict[str, Path], work: Path) -> Check:
     return check
 
 
+def check_clangd(tools: dict[str, Path], work: Path) -> Check:
+    """clangd parses a file with clang's builtin headers, like an editor would."""
+    check = Check("clangd")
+    folder = work / "clangd"
+    folder.mkdir()
+    (folder / "test.cpp").write_text(FREESTANDING_SOURCE, encoding="utf-8")
+    (folder / "compile_flags.txt").write_text(
+        "\n".join(FREESTANDING_FLAGS) + "\n", encoding="utf-8"
+    )
+    # --check parses the file the way the language server does and exits
+    # with an error when the file has errors, such as a header not found.
+    result = run([tools["clangd"], "--check=test.cpp"], folder)
+    if result.returncode != 0:
+        check.fail(
+            f"clangd --check exited with {result.returncode}:\n{output_of(result)}"
+        )
+    return check
+
+
 def check_runs(tool: str, exe: Path, version: str, work: Path) -> Check:
     """The tools without a code test at least start."""
     check = Check(tool)
@@ -345,7 +364,15 @@ def accept(
         checks.append(check_query(tools, work))
     if "clang-include-cleaner" in tools:
         checks.append(check_include_cleaner(tools, work))
-    tested = {"clang-tidy", "clang-format", "clang-query", "clang-include-cleaner"}
+    if "clangd" in tools:
+        checks.append(check_clangd(tools, work))
+    tested = {
+        "clang-tidy",
+        "clang-format",
+        "clang-query",
+        "clang-include-cleaner",
+        "clangd",
+    }
     tested.add("clang-apply-replacements")
     for tool, path in tools.items():
         if tool not in tested:

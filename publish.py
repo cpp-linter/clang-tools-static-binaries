@@ -464,8 +464,8 @@ def version_notes(
     ]
     lines += [
         (
-            "clang-tidy, clang-query and clang-include-cleaner need clang's "
-            "builtin headers (`stddef.h`, `stdarg.h` and others). Unpack "
+            "clang-tidy, clang-query, clang-include-cleaner and clangd need "
+            "clang's builtin headers (`stddef.h`, `stdarg.h` and others). Unpack "
             f"`{build.resource_headers_name(version)}` in the parent of the "
             "directory that holds the binaries: it creates "
             "`lib/clang/<version>/include`, where the tools look for them."
@@ -928,6 +928,8 @@ def build_index(
                 exe = ".exe" if platform_name.startswith("windows") else ""
                 name = f"{tool}-{version}_{platform_name}{exe}"
                 asset = assets[tag].get(name)
+                if asset is None and tool in build.ADDED_LATER:
+                    continue
                 if asset is None or name not in sums[tag]:
                     raise SystemExit(f"{tag} has no {name} or no checksum for it")
                 files.setdefault(tool, {})[platform_name] = {
@@ -936,6 +938,11 @@ def build_index(
                     "size": asset["size"],
                     "sha512": sums[tag][name],
                 }
+        for tool in build.ADDED_LATER & set(build.active_tools(version)):
+            # A release built before the tool was added has it for no
+            # platform; one built since has it for every platform.
+            if 0 < len(files.get(tool, {})) < len(PLATFORM_NAMES):
+                raise SystemExit(f"{tag} has {tool} for some platforms only")
         source = tag_source(tag)
         versions[version] = {
             "version": source[len("llvm-project-") : -len(".src")],
@@ -972,6 +979,8 @@ def build_index(
             info["min_llvm_version"] = build.INCLUDE_CLEANER_MIN_VERSION
         if tool == "clang-scan-deps":
             info["min_llvm_version"] = build.CLANG_SCAN_DEPS_MIN_VERSION
+        if tool == "clangd":
+            info["min_llvm_version"] = build.CLANGD_MIN_VERSION
         tools_info[tool] = info
     latest = max(versions, key=int) if versions else None
     return {

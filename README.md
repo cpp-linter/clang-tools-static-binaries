@@ -34,7 +34,7 @@ curl -fsSL https://cpp-linter.github.io/clang-tools-static-binaries/index.json \
 | You want                                                          | Download                                                                                                    |
 | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | clang-format, or another tool that reads no headers               | the single binary, `<tool>-<LLVM major>_<platform>`                                                         |
-| clang-tidy, clang-query or clang-include-cleaner                  | the binary and `clang-resource-headers-<LLVM major>.tar.gz` ([why](#clang-tidy-needs-clangs-headers))       |
+| clang-tidy, clang-query, clang-include-cleaner or clangd          | the binary and `clang-resource-headers-<LLVM major>.tar.gz` ([why](#clang-tidy-needs-clangs-headers))       |
 | every tool, the helper scripts and the headers, ready to unpack    | `clang-tools-<LLVM major>_<platform>.tar.gz` ([layout](#everything-for-one-platform-in-one-archive))        |
 | the files of a version from a script or an installer               | the URLs and SHA-512s in [`index.json`](#indexjson)                                                         |
 
@@ -42,7 +42,7 @@ The current release of every version also has `SHA512SUMS`, `BUILDINFO.json` (ho
 
 ### clang-tidy needs clang's headers
 
-clang-tidy, clang-query and clang-include-cleaner parse code the way the compiler does, so they need clang's builtin headers (`stddef.h`, `stdarg.h`, `limits.h` and others). They look for them in `../lib/clang/<version>/include`, relative to the folder that holds the executable. Without them they stop at the first standard include with `'stddef.h' file not found`.
+clang-tidy, clang-query, clang-include-cleaner and clangd parse code the way the compiler does, so they need clang's builtin headers (`stddef.h`, `stdarg.h`, `limits.h` and others). They look for them in `../lib/clang/<version>/include`, relative to the folder that holds the executable. Without them they stop at the first standard include with `'stddef.h' file not found`.
 
 The current release of every version has these headers in `clang-resource-headers-<LLVM major>.tar.gz`. Unpack it in the parent of the folder that holds the binaries:
 
@@ -88,7 +88,7 @@ It also has `clang-tools-scripts-<LLVM major>.tar.gz` with `run-clang-tidy`, `cl
 
 ### clang-tidy on macOS needs the SDK path
 
-On macOS the C and C++ standard headers (`ctype.h`, `string` and others) are in the Xcode or Command Line Tools SDK, and `/usr/include` does not exist. Apple's clang finds the SDK by itself. These binaries are built from upstream LLVM, which does not, so clang-tidy, clang-query and clang-include-cleaner stop with `'ctype.h' file not found` unless the compile command has `-isysroot`. Set `SDKROOT` before running them:
+On macOS the C and C++ standard headers (`ctype.h`, `string` and others) are in the Xcode or Command Line Tools SDK, and `/usr/include` does not exist. Apple's clang finds the SDK by itself. These binaries are built from upstream LLVM, which does not, so clang-tidy, clang-query, clang-include-cleaner and clangd stop with `'ctype.h' file not found` unless the compile command has `-isysroot`. Set `SDKROOT` before running them:
 
 ```bash
 export SDKROOT="$(xcrun --show-sdk-path)"
@@ -101,7 +101,7 @@ The C++ headers in a recent SDK can use builtins that an older clang does not kn
 
 ## Supported versions
 
-LLVM 12 to 23 are built for Linux, macOS and Windows on x86-64 and ARM64. Every version has clang-format, clang-tidy, clang-query, clang-apply-replacements, clang-scan-deps, llvm-cov, llvm-profdata and llvm-symbolizer; clang-include-cleaner is included from LLVM 18.
+LLVM 12 to 23 are built for Linux, macOS and Windows on x86-64 and ARM64. Every version has clang-format, clang-tidy, clang-query, clang-apply-replacements, clang-scan-deps, llvm-cov, llvm-profdata and llvm-symbolizer; clang-include-cleaner and clangd are included from LLVM 18.
 
 Files are named `<tool>-<LLVM major>_<platform>`, with `.exe` on Windows, where the platform is `linux-amd64`, `linux-arm64`, `macos-amd64`, `macos-arm64`, `windows-amd64` or `windows-arm64`.
 
@@ -202,7 +202,7 @@ A maintainer can rebuild a version by hand, giving the reason. The rebuild becom
 - Verify checksums using the `SHA512SUMS` file in the release, as in the [Quick start](https://github.com/cpp-linter/clang-tools-static-binaries#quick-start). It holds the SHA-512 hash of every binary in that release (`index.json` has the same hashes), in the format `sha512sum -c` reads.
 - Check where a binary was built: every file of the current releases has a [build provenance attestation](https://github.com/cpp-linter/clang-tools-static-binaries/blob/master/SECURITY.md#checking-where-a-binary-was-built), except `SHA512SUMS` in releases built before it was attested too (their notes say which files have one). `gh attestation verify <file> --repo cpp-linter/clang-tools-static-binaries` checks it.
 - See how a release was built: every current release has `BUILDINFO.json`, which records for every platform the LLVM source and its SHA-256, the patches, the CMake options, the compiler and the runner image. It also has LLVM's `LICENSE.TXT`.
-- Every current release was tested before it was published: [`acceptance.py`](https://github.com/cpp-linter/clang-tools-static-binaries/blob/master/acceptance.py) installs the binaries of every platform with clang's headers, the way users get them, and runs clang-tidy, clang-apply-replacements, clang-format, clang-query and clang-include-cleaner on test code, and starts every helper script. A version is published only when every platform passes. You can run it on any release, for example `python3 acceptance.py --version 21 --tag llvm-21.1.0`.
+- Every current release was tested before it was published: [`acceptance.py`](https://github.com/cpp-linter/clang-tools-static-binaries/blob/master/acceptance.py) installs the binaries of every platform with clang's headers, the way users get them, and runs clang-tidy, clang-apply-replacements, clang-format, clang-query, clang-include-cleaner and clangd on test code, and starts every helper script. A version is published only when every platform passes. You can run it on any release, for example `python3 acceptance.py --version 21 --tag llvm-21.1.0`.
 - Fork this repository and run GitHub Actions on your behalf
 - Build and test manually using `python3 build.py` (see [Building locally](https://github.com/cpp-linter/clang-tools-static-binaries#building-locally)) or the steps in [.github/workflows](https://github.com/cpp-linter/clang-tools-static-binaries/tree/master/.github/workflows)
 
