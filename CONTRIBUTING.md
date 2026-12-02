@@ -43,6 +43,10 @@ plan fails when a version in `releases.json` has no entry.
 The [Monitor LLVM](https://github.com/cpp-linter/clang-tools-static-binaries/actions/workflows/monitor-llvm.yml)
 workflow does steps 1 and 2 every day: when LLVM has a newer release of a version in
 `releases.json`, or a new major version, it runs `update_llvm.py` and opens a pull request.
+The cpp-linter-publisher GitHub App opens it, so CI builds and tests the new version on every
+platform. A new patch release merges itself once the required **All builds pass** check
+passes, and is then published. A new major waits for a maintainer to update the README
+(its examples and the supported versions) and merge it.
 The steps by hand:
 
 1. Add an entry to `releases.json` in descending order (newest first).

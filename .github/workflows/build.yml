@@ -13,18 +13,10 @@ on:
       - "releases.json"
       - "sources.sha256"
       - "*.patch"
+  # Every pull request, so the required "All builds pass" check always
+  # reports. The plan only builds what the pull request changes.
   pull_request:
     branches: [ master ]
-    paths:
-      - ".github/workflows/build.yml"
-      - "build.py"
-      - "acceptance.py"
-      - "publish.py"
-      - "download_page.py"
-      - "download_page.css"
-      - "releases.json"
-      - "sources.sha256"
-      - "*.patch"
   workflow_dispatch:
     inputs:
       rebuild:
@@ -193,6 +185,32 @@ jobs:
         name: acceptance-${{ env.suffix }}
         path: results/
         retention-days: 3
+  all-pass:
+    # The one check that the branch rules require, so that a pull request
+    # from the Monitor LLVM workflow can merge itself once the new version
+    # built and passed the acceptance tests on every platform. It passes when
+    # the plan has nothing to build.
+    name: All builds pass
+    needs: [plan, build, acceptance]
+    if: always()
+    permissions: {}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the plan, the builds and the acceptance tests
+        env:
+          PLAN: ${{ needs.plan.result }}
+          BUILD: ${{ needs.build.result }}
+          ACCEPTANCE: ${{ needs.acceptance.result }}
+        run: |
+          echo "plan: $PLAN, build: $BUILD, acceptance: $ACCEPTANCE"
+          [ "$PLAN" = success ] || exit 1
+          for result in "$BUILD" "$ACCEPTANCE"; do
+            case "$result" in
+              success|skipped) ;;
+              *) exit 1 ;;
+            esac
+          done
+
   publish-version:
     # A version is published only when all of its platforms built and passed
     # the acceptance tests. A failure in one version does not hold back the
