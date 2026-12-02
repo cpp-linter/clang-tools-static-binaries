@@ -95,28 +95,41 @@ jobs:
           assignees: |
             ${{ github.actor }}
 
-      # Auto-merge waits for the checks that the branch rules require. Without
-      # a required check it would merge before the builds have run, so it
-      # stays off. A new LLVM major needs README changes, so it never merges
-      # itself, also when it joins a patch release's open pull request.
+      # Auto-merge waits for the checks that the branch rules require, so it
+      # is turned on only when master requires "All builds pass": otherwise it
+      # could merge before the builds have run. A new LLVM major needs README
+      # changes, so it never merges itself, also when it joins a patch
+      # release's open pull request; this runs even if the update failed
+      # after pushing the branch.
       - name: Turn on auto-merge
-        if: steps.app.outputs.token != '' && steps.pr.outputs.pull-request-number != ''
+        if: always() && steps.app.outputs.token != ''
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
           BRANCH: ${{ github.event.repository.default_branch }}
-          PR: ${{ steps.pr.outputs.pull-request-number }}
           NEW_MAJOR: ${{ steps.update.outputs.new-major }}
+          UPDATED: ${{ steps.pr.outcome }}
+          CHECK: All builds pass
         run: |
+          pr=$(gh api "repos/$GH_REPO/pulls?head=$OWNER:auto-update-llvm&state=open" --jq '.[0].number // empty')
+          if [ -z "$pr" ]; then
+            exit 0
+          fi
           if [ "$NEW_MAJOR" = true ]; then
-            gh pr merge "$PR" --disable-auto 2>/dev/null || true
-            echo "::notice::#$PR adds a new LLVM major: update the README in it, then merge it."
+            if [ "$(gh api "repos/$GH_REPO/pulls/$pr" --jq '.auto_merge != null')" = true ]; then
+              gh pr merge "$pr" --disable-auto
+            fi
+            echo "::notice::#$pr adds a new LLVM major: update the README in it, then merge it."
             exit 0
           fi
-          checks=$(gh api "repos/$GH_REPO/rules/branches/$BRANCH" \
-            --jq '[.[] | select(.type == "required_status_checks")] | length')
-          if [ "$checks" = 0 ]; then
-            echo "::warning::$BRANCH has no required status checks, so auto-merge stays off: merge #$PR by hand when the Build workflow passes, or require the \"All builds pass\" check in a ruleset."
+          if [ "$UPDATED" != success ]; then
             exit 0
           fi
-          gh pr merge "$PR" --auto --squash
+          required=$(gh api "repos/$GH_REPO/rules/branches/$BRANCH" | jq --arg check "$CHECK" \
+            '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context] | index($check) != null')
+          if [ "$required" != true ]; then
+            echo "::warning::$BRANCH does not require the \"$CHECK\" check, so auto-merge stays off: merge #$pr by hand when the Build workflow passes, or require the check in a ruleset."
+            exit 0
+          fi
+          gh pr merge "$pr" --auto --squash
