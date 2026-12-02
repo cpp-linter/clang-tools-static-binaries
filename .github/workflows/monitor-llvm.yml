@@ -3,6 +3,15 @@ name: Monitor LLVM
 # Looks for a newer LLVM release of every version in releases.json, and for
 # the next LLVM major. For each one it checks the source tarball's signature
 # and opens a pull request that adds it. See update_llvm.py.
+#
+# With the cpp-linter-publisher GitHub App (the org's RELEASE_APP_CLIENT_ID
+# variable and RELEASE_APP_PRIVATE_KEY secret), the App opens the pull request,
+# so the Build workflow builds and tests the new version on every platform. For
+# a patch release it also turns on auto-merge: once the required check
+# "All builds pass" passes, the pull request merges, and the Build workflow on
+# master publishes the release and updates index.json. A new LLVM major waits
+# for a person, who updates the README. Without the App, the pull request says
+# what to do by hand.
 
 on:
   schedule:
@@ -31,26 +40,83 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 update_llvm.py
 
-      - name: Create Pull Request
+      # The App's token makes GitHub start CI on the pull request, and lets
+      # auto-merge merge it as the App, which starts the Build workflow on master.
+      - name: Get a cpp-linter-publisher token
+        id: app
+        if: steps.update.outputs.versions != '' && vars.RELEASE_APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write # push the branch, merge
+          permission-pull-requests: write # open the pull request, turn on auto-merge
+
+      - name: Write the pull request body
+        if: steps.update.outputs.versions != ''
+        env:
+          VERSIONS: ${{ steps.update.outputs.versions }}
+          NEW_MAJOR: ${{ steps.update.outputs.new-major }}
+          APP: ${{ steps.app.outputs.token != '' }}
+        run: |
+          {
+            echo "LLVM $VERSIONS has been released."
+            echo
+            echo '- `releases.json` names the new source, and `sources.sha256` has its sha256.'
+            echo "- The sha256 is of the tarball from the LLVM release, after its signature was checked against LLVM's release keys (\`update_llvm.py\`)."
+            echo "- For a new patch release of the newest LLVM version, the README's examples name it too."
+            if [ "$NEW_MAJOR" = true ]; then
+              echo
+              echo "This adds a new LLVM major, which is not written into the README: update its examples and the supported versions in this pull request, then merge it."
+            elif [ "$APP" = true ]; then
+              echo
+              echo "CI builds and tests the new version on every platform. If master requires the \"All builds pass\" check, this pull request merges itself when it passes, and the Build workflow on master publishes the release and updates \`index.json\`."
+            fi
+            if [ "$APP" != true ]; then
+              echo
+              echo "GitHub does not start CI on a pull request that a workflow opened. Close and reopen this pull request to build the new version on every platform before merging."
+            fi
+          } > "$RUNNER_TEMP/body.md"
+
+      - name: Open or update the pull request
+        id: pr
         if: steps.update.outputs.versions != ''
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ steps.app.outputs.token || github.token }}
           sign-commits: true
           commit-message: "feat: build LLVM ${{ steps.update.outputs.versions }}"
           branch: auto-update-llvm
           delete-branch: true
           title: "feat: build LLVM ${{ steps.update.outputs.versions }}"
-          body: |
-            Automated update: LLVM ${{ steps.update.outputs.versions }} has been released.
-
-            - `releases.json` names the new source, and `sources.sha256` has its sha256.
-            - The sha256 is of the tarball from the LLVM release, after its signature was checked against LLVM's release keys (`update_llvm.py`).
-            - For a new patch release of the newest LLVM version, the README's examples name it too. A new LLVM major is not written into the README: update its examples and the supported versions by hand (new major in this pull request: ${{ steps.update.outputs.new-major }}).
-
-            GitHub does not start CI on a pull request that a workflow opened. Close and reopen
-            this pull request to build the new version on every platform before merging.
+          body-path: ${{ runner.temp }}/body.md
           labels: |
             automated
           assignees: |
             ${{ github.actor }}
+
+      # Auto-merge waits for the checks that the branch rules require. Without
+      # a required check it would merge before the builds have run, so it
+      # stays off. A new LLVM major needs README changes, so it never merges
+      # itself, also when it joins a patch release's open pull request.
+      - name: Turn on auto-merge
+        if: steps.app.outputs.token != '' && steps.pr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+          PR: ${{ steps.pr.outputs.pull-request-number }}
+          NEW_MAJOR: ${{ steps.update.outputs.new-major }}
+        run: |
+          if [ "$NEW_MAJOR" = true ]; then
+            gh pr merge "$PR" --disable-auto 2>/dev/null || true
+            echo "::notice::#$PR adds a new LLVM major: update the README in it, then merge it."
+            exit 0
+          fi
+          checks=$(gh api "repos/$GH_REPO/rules/branches/$BRANCH" \
+            --jq '[.[] | select(.type == "required_status_checks")] | length')
+          if [ "$checks" = 0 ]; then
+            echo "::warning::$BRANCH has no required status checks, so auto-merge stays off: merge #$PR by hand when the Build workflow passes, or require the \"All builds pass\" check in a ruleset."
+            exit 0
+          fi
+          gh pr merge "$PR" --auto --squash
