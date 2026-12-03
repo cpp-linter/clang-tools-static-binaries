@@ -433,8 +433,8 @@ def render_html(
     headers_note = ""
     if any("resource_headers" in info for info in index["versions"].values()):
         headers_note = (
-            "<p>clang-tidy, clang-query and clang-include-cleaner also need "
-            "clang's builtin headers (<code>stddef.h</code> and others). Unpack "
+            "<p>clang-tidy, clang-query, clang-include-cleaner and clangd also "
+            "need clang's builtin headers (<code>stddef.h</code> and others). Unpack "
             "the release's <em>clang headers</em> archive in the parent of the "
             "folder that holds the binary: it creates "
             "<code>lib/clang/&lt;version&gt;/include</code>, where they look "
@@ -461,8 +461,8 @@ def render_html(
 <h1>clang-tools static binaries</h1>
 <p>Static builds of clang-format, clang-tidy and other LLVM tools, for LLVM {esc(oldest)}
 to {esc(latest)} on Linux, macOS and Windows, on x86-64 and ARM64. Each tool is a
-single executable. clang-tidy, clang-query and clang-include-cleaner also need
-clang's headers, which the archive with everything for a platform includes. Built by
+single executable. clang-tidy, clang-query, clang-include-cleaner and clangd also
+need clang's headers, which the archive with everything for a platform includes. Built by
 <a href="https://github.com/{esc(repo)}">{esc(repo)}</a>; tools that download
 these files should read <a href="index.json">index.json</a>.</p>
 <nav class="muted"><span>Jump to LLVM</span>{nav}</nav>

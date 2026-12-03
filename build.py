@@ -77,11 +77,19 @@ TOOLS = [
     "llvm-profdata",
     "llvm-symbolizer",
     "clang-scan-deps",
+    "clangd",  # built starting LLVM 18
 ]
 
 # Minimum LLVM major version for tools that were introduced after LLVM 11.
 INCLUDE_CLEANER_MIN_VERSION = 18
 CLANG_SCAN_DEPS_MIN_VERSION = 12
+# clangd exists in every supported version; it is built for the newer ones
+# only, which keeps the rebuild that added it to LLVM 18 to 23.
+CLANGD_MIN_VERSION = 18
+# Tools added to TOOLS after the current releases of some versions were
+# built. index.json leaves such a tool out of a release that predates it,
+# until that version is rebuilt.
+ADDED_LATER = {"clangd"}
 
 
 def active_tools(version: str) -> list[str]:
@@ -92,6 +100,8 @@ def active_tools(version: str) -> list[str]:
 
     clang-scan-deps became available as a standalone tool in LLVM 12.
     Earlier versions (11) only had it as an experimental library.
+
+    clangd is built from LLVM 18 (CLANGD_MIN_VERSION).
     """
     tools = list(TOOLS)
     major = int(version.split(".")[0])
@@ -99,6 +109,8 @@ def active_tools(version: str) -> list[str]:
         tools.remove("clang-include-cleaner")
     if major < CLANG_SCAN_DEPS_MIN_VERSION:
         tools.remove("clang-scan-deps")
+    if major < CLANGD_MIN_VERSION:
+        tools.remove("clangd")
     return tools
 
 
@@ -652,6 +664,9 @@ def cmake_args_macos_amd64() -> list[str]:
         "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0",
         "-DCMAKE_CXX_COMPILER=g++-14",
         "-DCMAKE_C_COMPILER=gcc-14",
+        # clangd's XPC transport, on by default on macOS, uses Apple blocks,
+        # which GCC cannot compile. clangd talks LSP over stdio without it.
+        "-DCLANGD_BUILD_XPC=OFF",
         "-DLLVM_TARGETS_TO_BUILD=X86",
         "-DLLVM_ENABLE_ZSTD=OFF",
         "-DLLVM_ENABLE_ZLIB=OFF",
@@ -669,6 +684,9 @@ def cmake_args_macos_arm64() -> list[str]:
         "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0",
         "-DCMAKE_CXX_COMPILER=g++-14",
         "-DCMAKE_C_COMPILER=gcc-14",
+        # clangd's XPC transport, on by default on macOS, uses Apple blocks,
+        # which GCC cannot compile. clangd talks LSP over stdio without it.
+        "-DCLANGD_BUILD_XPC=OFF",
         "-DLLVM_TARGETS_TO_BUILD=AArch64",
         "-DLLVM_ENABLE_ZSTD=OFF",
         "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",

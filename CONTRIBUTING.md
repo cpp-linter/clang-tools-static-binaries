@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for your interest in contributing! This project builds and distributes static binaries of clang/LLVM tools (clang-format, clang-tidy, clang-query, clang-apply-replacements, clang-include-cleaner, llvm-cov, llvm-profdata, llvm-symbolizer, clang-scan-deps) for multiple platforms.
+Thanks for your interest in contributing! This project builds and distributes static binaries of clang/LLVM tools (clang-format, clang-tidy, clang-query, clang-apply-replacements, clang-include-cleaner, llvm-cov, llvm-profdata, llvm-symbolizer, clang-scan-deps, clangd) for multiple platforms.
 
 ## Quick Start
 
@@ -97,7 +97,8 @@ example `llvm-12.0.1`) stays on GitHub Releases. It is only left out of
 Some tools (e.g., `clang-include-cleaner`) only exist as standalone build targets
 in newer LLVM releases. This is a fundamental limitation of the upstream source —
 the project does not attempt to backport tools to older LLVM versions. The
-README lists these gaps under Supported versions.
+README lists these gaps under Supported versions. clangd exists in every
+supported version but is only built from LLVM 18 (`CLANGD_MIN_VERSION`).
 
 ## Pull Request Flow
 
