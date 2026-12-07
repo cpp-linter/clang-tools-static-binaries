@@ -520,6 +520,9 @@ def apply_patch(patch_file: Path, target_dir: Path) -> None:
 # The binaries must run on a clean machine, so they may only load libraries
 # that come with the operating system.
 MACOS_SYSTEM_LIBRARY_DIRS = ("/usr/lib/", "/System/Library/")
+# The oldest macOS the binaries run on. Every macOS binary must declare it as
+# its minimum version, or macOS refuses to start it on older systems.
+MACOS_DEPLOYMENT_TARGET = "11.0"
 # A clean Windows install may lack the Visual C++ runtime DLLs, and installing
 # the Visual C++ Redistributable needs admin rights, so the runtime is linked
 # statically (/MT) and none of its DLLs may show up in the import table.
@@ -584,8 +587,33 @@ def macos_dylibs(path: Path) -> list[str]:
     return [line.split()[0] for line in output.splitlines() if line.startswith("\t")]
 
 
+def macos_min_version(path: Path) -> str:
+    """Return the minimum macOS version that the executable *path* declares."""
+    with open(path, "rb") as fh:
+        header = fh.read(32)
+        magic, _, _, _, ncmds, sizeofcmds = struct.unpack_from("<IiiIII", header)
+        if magic != 0xFEEDFACF:
+            raise RuntimeError(f"{path} is not a 64-bit Mach-O file.")
+        commands = fh.read(sizeofcmds)
+    offset = 0
+    for _ in range(ncmds):
+        cmd, size = struct.unpack_from("<II", commands, offset)
+        if cmd == 0x32:  # LC_BUILD_VERSION: platform, minos, sdk
+            (version,) = struct.unpack_from("<I", commands, offset + 12)
+            break
+        if cmd == 0x24:  # LC_VERSION_MIN_MACOSX: version, sdk
+            (version,) = struct.unpack_from("<I", commands, offset + 8)
+            break
+        offset += size
+    else:
+        raise RuntimeError(f"{path} declares no minimum macOS version.")
+    major, minor, patch = version >> 16, (version >> 8) & 0xFF, version & 0xFF
+    return f"{major}.{minor}" + (f".{patch}" if patch else "")
+
+
 def check_dependencies(bins: Path, tools: list[str], target_platform: str) -> None:
-    """Fail if a built tool needs a shared library that a clean machine may lack."""
+    """Fail if a built tool needs a shared library that a clean machine may lack,
+    or, on macOS, a newer macOS than MACOS_DEPLOYMENT_TARGET."""
     problems = []
     for tool in tools:
         if target_platform.startswith("windows"):
@@ -598,6 +626,10 @@ def check_dependencies(bins: Path, tools: list[str], target_platform: str) -> No
             exe = bins / tool
             deps = macos_dylibs(exe)
             bad = [d for d in deps if not d.startswith(MACOS_SYSTEM_LIBRARY_DIRS)]
+            min_version = macos_min_version(exe)
+            print(f"{exe.name}: needs macOS {min_version}")
+            if min_version != MACOS_DEPLOYMENT_TARGET:
+                bad.append(f"needs macOS {min_version}, not {MACOS_DEPLOYMENT_TARGET}")
         else:
             exe = bins / tool
             interpreter = elf_interpreter(exe)
@@ -608,8 +640,7 @@ def check_dependencies(bins: Path, tools: list[str], target_platform: str) -> No
             problems.append(f"{exe.name}: {', '.join(bad)}")
     if problems:
         raise RuntimeError(
-            "These binaries need shared libraries that a clean machine may not have:\n  "
-            + "\n  ".join(problems)
+            "These binaries may not run on a clean machine:\n  " + "\n  ".join(problems)
         )
 
 
@@ -654,6 +685,25 @@ def cmake_args_linux_arm64() -> list[str]:
     ]
 
 
+def macos_deployment_args() -> list[str]:
+    """CMake arguments that build for MACOS_DEPLOYMENT_TARGET with the SDK.
+
+    CMake passes the target to GCC as -mmacosx-version-min, and the SDK as
+    -isysroot, only when it finds these options in the output of
+    `gcc -v --help`. It does not find them in Homebrew's GCC for Intel Macs, so
+    it dropped both there, and the linker set the minimum version to the macOS
+    of the build machine. Naming the options skips that check, so both Macs
+    build the same way.
+    """
+    args = [f"-DCMAKE_OSX_DEPLOYMENT_TARGET={MACOS_DEPLOYMENT_TARGET}"]
+    for lang in ("C", "CXX"):
+        args += [
+            f"-DCMAKE_{lang}_OSX_DEPLOYMENT_TARGET_FLAG=-mmacosx-version-min=",
+            f"-DCMAKE_{lang}_SYSROOT_FLAG=-isysroot",
+        ]
+    return args
+
+
 def cmake_args_macos_amd64() -> list[str]:
     return [
         "-DBUILD_SHARED_LIBS=OFF",
@@ -661,7 +711,7 @@ def cmake_args_macos_amd64() -> list[str]:
         "-DCMAKE_BUILD_TYPE=MinSizeRel",
         "-DCMAKE_CXX_FLAGS=-static-libgcc -static-libstdc++ -flto -ffunction-sections -fdata-sections",
         "-DCMAKE_EXE_LINKER_FLAGS=-Wl,-dead_strip",
-        "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0",
+        *macos_deployment_args(),
         "-DCMAKE_CXX_COMPILER=g++-14",
         "-DCMAKE_C_COMPILER=gcc-14",
         # clangd's XPC transport, on by default on macOS, uses Apple blocks,
@@ -681,7 +731,7 @@ def cmake_args_macos_arm64() -> list[str]:
         "-DCMAKE_BUILD_TYPE=MinSizeRel",
         "-DCMAKE_CXX_FLAGS=-static-libgcc -static-libstdc++ -flto -ffunction-sections -fdata-sections",
         "-DCMAKE_EXE_LINKER_FLAGS=-Wl,-dead_strip",
-        "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0",
+        *macos_deployment_args(),
         "-DCMAKE_CXX_COMPILER=g++-14",
         "-DCMAKE_C_COMPILER=gcc-14",
         # clangd's XPC transport, on by default on macOS, uses Apple blocks,
