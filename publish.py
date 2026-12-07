@@ -203,21 +203,39 @@ def make_plan(
 # ---------------------------------------------------------------------------
 
 
-def gh(*args: str, capture: bool = True) -> str:
+# The releases list is large (every release has a hundred or more files), and
+# GitHub answers a page of it with a 502 now and then. Smaller pages fail less
+# often, and a read is safe to try again.
+RELEASES_PAGE = "repos/{owner}/{repo}/releases?per_page=30"
+
+
+def gh(*args: str, capture: bool = True, retries: int = 1) -> str:
+    """Run gh. Try a read (`retries` > 1) again after a failure."""
     print(f">>> gh {' '.join(args)}", flush=True)
-    result = subprocess.run(
-        ["gh", *args], check=True, text=True, capture_output=capture
-    )
-    return result.stdout if capture else ""
+    for attempt in range(1, retries + 1):
+        try:
+            result = subprocess.run(
+                ["gh", *args], check=True, text=True, capture_output=capture
+            )
+            return result.stdout if capture else ""
+        except subprocess.CalledProcessError as exc:
+            if exc.stderr:
+                print(exc.stderr.strip(), file=sys.stderr, flush=True)
+            if attempt == retries:
+                raise
+            print(f"gh failed, trying again ({attempt}/{retries})", flush=True)
+            time.sleep(10 * attempt)
+    raise AssertionError("unreachable")
 
 
 def published_tags() -> set[str]:
     out = gh(
         "api",
         "--paginate",
-        "repos/{owner}/{repo}/releases?per_page=100",
+        RELEASES_PAGE,
         "--jq",
         ".[] | select(.draft == false) | .tag_name",
+        retries=3,
     )
     return {line for line in out.splitlines() if line}
 
@@ -231,9 +249,10 @@ def releases_of(tag: str) -> list[dict]:
     out = gh(
         "api",
         "--paginate",
-        "repos/{owner}/{repo}/releases?per_page=100",
+        RELEASES_PAGE,
         "--jq",
         f".[] | select(.tag_name == {json.dumps(tag)}) | {{id, draft}}",
+        retries=3,
     )
     return [json.loads(line) for line in out.splitlines() if line.strip()]
 
