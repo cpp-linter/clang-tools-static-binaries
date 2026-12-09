@@ -8,6 +8,13 @@ Static binaries of clang-format, clang-tidy and other LLVM tools, so you can use
 
 [Website](https://cpp-linter.github.io/) · [Get started](https://cpp-linter.github.io/getting-started/#just-the-clang-tools) · [Discussions](https://github.com/orgs/cpp-linter/discussions)
 
+- **LLVM 12 to 23** on Linux, macOS and Windows, each on **x86-64 and ARM64**.
+- **Releases never change.** Every release since June 2026 is immutable, and a rebuild gets a new release.
+- **Every file can be checked:** SHA-512 checksums, and for the current releases a build provenance attestation that `gh attestation verify` checks.
+- **Kept up to date:** new LLVM releases are picked up by a daily check, then built and tested on every platform before they are published.
+
+Coming from muttleyxd/clang-tools-static-binaries? See [Moving from the upstream repository](#moving-from-the-upstream-repository).
+
 ## Quick start
 
 Every LLVM version has its own release, named after the LLVM release it was built from. The [download page](https://cpp-linter.github.io/clang-tools-static-binaries/) lists the current release of every version and links to each file. It also shows which versions LLVM, PyPI, conda-forge and Homebrew have, with an install command for each source.
@@ -178,6 +185,35 @@ Until 2026.09.01, every release held all versions, and was named after its date 
 
 Releases before 2026.06.29 have a `.sha512sum` file next to each binary instead of `SHA512SUMS`. LLVM 7 to 10 were built only for `linux-amd64`, `macosx-amd64` and `windows-amd64`.
 
+## Moving from the upstream repository
+
+This repository started as a fork of muttleyxd/clang-tools-static-binaries, whose last release was in September 2025 with LLVM 12 to 20. The files have the same names, except on macOS:
+
+| Upstream                            | Here                                                               |
+| ----------------------------------- | ------------------------------------------------------------------ |
+| `clang-format-20_linux-amd64`       | the same                                                           |
+| `clang-format-20_windows-amd64.exe` | the same                                                           |
+| `clang-format-20_macosx-amd64`      | `clang-format-20_macos-amd64`                                      |
+| `clang-format-20_macos-arm-arm64`   | `clang-format-20_macos-arm64`                                      |
+| —                                   | `clang-format-20_linux-arm64`, `clang-format-20_windows-arm64.exe` |
+
+Three other things differ:
+
+- Each LLVM version has its own release, named after it (`llvm-20.1.8-4`), instead of one release with every version. Take the URL from [`index.json`](#indexjson) rather than from `releases/latest`, which here stays at an [older release](#releases-before-per-version-releases).
+- The checksums are in one `SHA512SUMS` file per release instead of a `.sha512sum` file next to each binary.
+- clang-tidy and the other tools that parse code need [clang's headers](#clang-tidy-needs-clangs-headers), which are in their own archive.
+
+For example, on Linux x86-64:
+
+```bash
+# before
+curl -fLO https://github.com/muttleyxd/clang-tools-static-binaries/releases/download/master-796e77c/clang-format-20_linux-amd64
+# after
+curl -fsSL https://cpp-linter.github.io/clang-tools-static-binaries/index.json \
+  | jq -r '.versions["20"].tools["clang-format"]["linux-amd64"].url' \
+  | xargs curl -fLO
+```
+
 ## How a release is made
 
 1. [`releases.json`](releases.json) names the LLVM release built for each major, and [`sources.sha256`](sources.sha256) pins the SHA-256 of its source, checked against LLVM's GPG signature when the version is added (see [CONTRIBUTING](CONTRIBUTING.md)).
@@ -217,7 +253,7 @@ These binaries aim to:
 - be as small as possible
 - not require any additional dependencies apart from the OS itself
 
-This repository ([cpp-linter/clang-tools-static-binaries](https://github.com/cpp-linter/clang-tools-static-binaries)) is forked from [muttleyxd/clang-tools-static-binaries](https://github.com/muttleyxd/clang-tools-static-binaries).
+This repository ([cpp-linter/clang-tools-static-binaries](https://github.com/cpp-linter/clang-tools-static-binaries)) is forked from [muttleyxd/clang-tools-static-binaries](https://github.com/muttleyxd/clang-tools-static-binaries); see [Moving from the upstream repository](#moving-from-the-upstream-repository).
 
 ## Building locally
 
