@@ -219,7 +219,7 @@ These binaries aim to:
 - be as small as possible
 - not require any additional dependencies apart from the OS itself
 
-This repository ([cpp-linter/clang-tools-static-binaries](https://github.com/cpp-linter/clang-tools-static-binaries)) is forked from [muttleyxd/clang-tools-static-binaries](https://github.com/muttleyxd/clang-tools-static-binaries). The files have the same names, except on macOS, where the platforms are `macos-amd64` and `macos-arm64`.
+This repository ([cpp-linter/clang-tools-static-binaries](https://github.com/cpp-linter/clang-tools-static-binaries)) is forked from [muttleyxd/clang-tools-static-binaries](https://github.com/muttleyxd/clang-tools-static-binaries). Files named after the LLVM major have the same names, except on macOS, where the platforms are `macos-amd64` and `macos-arm64`.
 
 ## Building locally
 
