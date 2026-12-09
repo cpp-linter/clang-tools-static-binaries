@@ -8,6 +8,8 @@ Static binaries of clang-format, clang-tidy and other LLVM tools, so you can use
 
 [Website](https://cpp-linter.github.io/) · [Get started](https://cpp-linter.github.io/getting-started/#just-the-clang-tools) · [Discussions](https://github.com/orgs/cpp-linter/discussions)
 
+LLVM 12 to 23 · Linux, macOS and Windows on x86-64 and ARM64 · [immutable, checksummed and attested releases](#how-can-i-trust-this-repository)
+
 ## Quick start
 
 Every LLVM version has its own release, named after the LLVM release it was built from. The [download page](https://cpp-linter.github.io/clang-tools-static-binaries/) lists the current release of every version and links to each file. It also shows which versions LLVM, PyPI, conda-forge and Homebrew have, with an install command for each source.
@@ -217,7 +219,7 @@ These binaries aim to:
 - be as small as possible
 - not require any additional dependencies apart from the OS itself
 
-This repository ([cpp-linter/clang-tools-static-binaries](https://github.com/cpp-linter/clang-tools-static-binaries)) is forked from [muttleyxd/clang-tools-static-binaries](https://github.com/muttleyxd/clang-tools-static-binaries).
+This repository ([cpp-linter/clang-tools-static-binaries](https://github.com/cpp-linter/clang-tools-static-binaries)) is forked from [muttleyxd/clang-tools-static-binaries](https://github.com/muttleyxd/clang-tools-static-binaries). Files named after the LLVM major have the same names, except on macOS, where the platforms are `macos-amd64` and `macos-arm64`.
 
 ## Building locally
 
