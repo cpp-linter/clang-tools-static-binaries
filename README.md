@@ -268,6 +268,11 @@ built:
 python3 acceptance.py --version 21 --files llvm-project-21.1.0.src
 ```
 
+## Used by
+
+[<img src="https://avatars.githubusercontent.com/u/7195757?s=40&v=4" width="20" height="20" alt=""> Grafana Beyla](https://github.com/grafana/beyla) ·
+[<img src="https://avatars.githubusercontent.com/u/49998002?s=40&v=4" width="20" height="20" alt=""> OpenTelemetry .NET](https://github.com/open-telemetry/opentelemetry-dotnet-instrumentation) get clang-tidy and clang-format from these releases. The [showcase](https://cpp-linter.github.io/showcase/) lists more projects that use cpp-linter tools.
+
 ## Contributing
 
 See [CONTRIBUTING.md](https://github.com/cpp-linter/clang-tools-static-binaries/blob/master/CONTRIBUTING.md) and the [issues](https://github.com/cpp-linter/clang-tools-static-binaries/issues).
