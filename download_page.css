@@ -2,31 +2,31 @@
  *
  * The page has the look of https://cpp-linter.github.io: its fonts come from the
  * site's shared.css (same origin as this page), and the colors repeat that file's
- * paper, ink and indigo tokens for the light and dark schemes.
+ * white and ink tokens for the light and dark schemes, with the logo's yellow
+ * only under links. Keep them in step when shared.css changes.
  */
 
 :root {
   color-scheme: light dark;
-  --bg: #f7f5ef;
-  --fg: #171a2e;
-  --muted: #62677f;
-  --line: #e3dfd3;
-  --strong: #d8d3c4;
-  --code: #eeeae0;
-  --link: #4051b5;
-  --head: #efece4;
+  --bg: #ffffff;
+  --fg: #0d0f14;
+  --muted: #6b7079;
+  --line: #e8e8eb;
+  --strong: #d9dade;
+  --code: #f6f7f9;
+  --head: #f7f7f8;
+  --mark: #ffc20a;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #16182a;
-    --fg: #ece9e1;
-    --muted: #9b9eb3;
-    --line: #2b2e45;
-    --strong: #34385a;
-    --code: #1f2237;
-    --link: #8e9cf5;
-    --head: #1f2237;
+    --bg: #0b0d11;
+    --fg: #eeeff1;
+    --muted: #8b909a;
+    --line: #22262d;
+    --strong: #2d323a;
+    --code: #13161b;
+    --head: #15181d;
   }
 }
 
@@ -41,12 +41,17 @@ body {
   font: 16px/1.55 "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
+/* Links in running text: ink, underlined in the yellow of the logo, as on the site. */
 a {
-  color: var(--link);
+  color: var(--fg);
+  text-decoration: underline;
+  text-decoration-color: var(--mark);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
 }
 
 a:hover {
-  color: var(--fg);
+  text-decoration-thickness: 3px;
 }
 
 /* Header, main column and footer share one centered width. */
