@@ -450,6 +450,7 @@ def render_html(
 <meta name="description" content="Static clang-format, clang-tidy and other LLVM tools for LLVM {esc(oldest)} to {esc(latest)} on Linux, macOS and Windows.">
 <link rel="icon" href="https://cpp-linter.github.io/static/favicon.ico">
 <link rel="stylesheet" href="https://cpp-linter.github.io/stylesheets/shared.css">
+<script defer src="https://cpp-linter.github.io/javascripts/shared.js"></script>
 <style>{PAGE_CSS}</style></head><body>
 <header class="top"><div>
 <a class="brand" href="https://cpp-linter.github.io/"><img src="https://cpp-linter.github.io/static/logo.png" alt="" width="30" height="30">cpp-linter</a>
